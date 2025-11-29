@@ -1,0 +1,1539 @@
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wellness Dashboard & Daily Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Include html2canvas for capturing the entire dashboard layout -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.0.0-rc.5/dist/html2canvas.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --c-dark-blue: #0A2463;
+            --c-mid-blue: #3E92CC;
+            --c-bright-red: #D8315B;
+            --c-green: #3DCC7B;
+            --c-white: #FFFFFF;
+            --c-light-gray: #f9fafb; 
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--c-light-gray);
+            color: var(--c-dark-blue);
+        }
+        .card {
+            background-color: var(--c-white);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+        }
+        .chart-container {
+            position: relative;
+            height: 250px; /* Standardize height for trend charts */
+        }
+        .list-container {
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .list-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .list-container::-webkit-scrollbar-thumb {
+            background: var(--c-mid-blue);
+            border-radius: 10px;
+        }
+        .list-container::-webkit-scrollbar-track {
+            background: var(--c-light-gray);
+        }
+        .input-field {
+            @apply w-full p-2 border border-gray-300 rounded-lg focus:ring-[var(--c-mid-blue)] focus:border-[var(--c-mid-blue)];
+        }
+        .placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: #f3f4f6;
+            border-radius: 8px;
+            height: 100%;
+            padding: 20px;
+            text-align: center;
+        }
+        .remove-btn {
+            @apply p-1 text-red-500 hover:text-red-700 transition duration-150 rounded-full;
+        }
+        .edit-btn {
+            @apply p-1 text-gray-500 hover:text-[var(--c-mid-blue)] transition duration-150 rounded-full;
+        }
+        /* Navigation Button Styles */
+        .nav-btn {
+            @apply py-2 px-4 rounded-lg font-semibold transition duration-200 text-sm md:text-base;
+        }
+        .nav-btn.active {
+            @apply bg-[var(--c-mid-blue)] text-white shadow-md;
+        }
+        .nav-btn:not(.active) {
+            @apply bg-gray-200 text-gray-700 hover:bg-gray-300;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <header class="mb-8 max-w-7xl mx-auto">
+        <h1 class="text-3xl font-bold text-center text-[var(--c-dark-blue)] mb-4">Wellness & Progress Tracker</h1>
+        
+        <!-- Navigation Bar -->
+        <nav class="flex justify-center space-x-4 bg-white p-2 rounded-xl shadow-lg">
+            <button id="tracker-nav" class="nav-btn active" onclick="showPage('tracker')">
+                <i class="fas fa-calendar-day mr-1"></i> Daily Tracker
+            </button>
+            <button id="dashboard-nav" class="nav-btn" onclick="showPage('dashboard')">
+                <i class="fas fa-chart-line mr-1"></i> Dashboard Summary
+            </button>
+        </nav>
+
+        <p id="localSyncStatus" class="text-center text-sm mt-4 text-gray-500">
+            Data is saved locally in your browser.
+        </p>
+    </header>
+
+    <main class="max-w-7xl mx-auto">
+        
+        <!-- ---------------------------------------------------- -->
+        <!-- PAGE 1: DAILY TRACKER VIEW -->
+        <!-- ---------------------------------------------------- -->
+        <div id="dailyTrackerPage" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- COLUMN 1: Daily Metrics and Calorie Chart -->
+            <section class="lg:col-span-1 space-y-6">
+                
+                <!-- Daily Metrics Input and Save -->
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)]">Today's Health Metrics</h2>
+                    <div class="space-y-4">
+                        <p class="text-sm text-gray-600 mb-4 italic">Edit by changing values and clicking 'Save'. Remove with 'Clear'.</p>
+                        <!-- Weight Input -->
+                        <div>
+                            <label for="weightInput" class="block text-sm font-medium text-gray-700 mb-1">Current Weight (kg)</label>
+                            <input type="number" id="weightInput" placeholder="e.g. 75.5" min="0" step="0.1" 
+                                class="input-field" onchange="saveMetrics()">
+                        </div>
+                        <!-- Calorie Goal Input -->
+                        <div>
+                            <label for="calorieGoalInput" class="block text-sm font-medium text-gray-700 mb-1">Daily Calorie Goal (kcal)</label>
+                            <input type="number" id="calorieGoalInput" placeholder="e.g. 2000" min="500" value="2000"
+                                class="input-field" onchange="saveMetrics()">
+                        </div>
+                        <!-- Sleep Duration Input -->
+                        <div>
+                            <label for="sleepDurationInput" class="block text-sm font-medium text-gray-700 mb-1">Sleep Duration (hours)</label>
+                            <input type="number" id="sleepDurationInput" placeholder="e.g. 7.5" min="0" max="24" step="0.5"
+                                class="input-field" onchange="saveMetrics()">
+                        </div>
+                        <!-- Resting Heart Rate Input -->
+                        <div>
+                            <label for="restingHeartRateInput" class="block text-sm font-medium text-gray-700 mb-1">Resting Heart Rate (BPM)</label>
+                            <input type="number" id="restingHeartRateInput" placeholder="e.g. 60" min="30" max="150" 
+                                class="input-field" onchange="saveMetrics()">
+                        </div>
+                        <!-- Steps Count Input -->
+                        <div>
+                            <label for="stepsCountInput" class="block text-sm font-medium text-gray-700 mb-1">Steps Count</label>
+                            <input type="number" id="stepsCountInput" placeholder="e.g. 10000" min="0" 
+                                class="input-field" onchange="saveMetrics()">
+                        </div>
+                        <!-- Notes Input -->
+                        <div>
+                            <label for="notesInput" class="block text-sm font-medium text-gray-700 mb-1">Daily Notes/How I feel</label>
+                            <textarea id="notesInput" rows="2" placeholder="e.g. Had a great workout today, but felt tired in the afternoon."
+                                class="input-field" onchange="saveMetrics()"></textarea>
+                        </div>
+                        <!-- Action Buttons -->
+                        <div class="flex space-x-2">
+                            <button onclick="saveMetrics()" class="w-2/3 bg-[var(--c-dark-blue)] text-white p-2 rounded-lg font-semibold hover:bg-[var(--c-mid-blue)] transition duration-200">
+                                <i class="fas fa-save mr-2"></i> Save Daily Metrics
+                            </button>
+                            <button onclick="clearDailyMetrics()" class="w-1/3 bg-[var(--c-bright-red)] text-white p-2 rounded-lg font-semibold hover:bg-red-600 transition duration-200">
+                                <i class="fas fa-trash-alt mr-1"></i> Clear
+                            </button>
+                        </div>
+                        <p id="metricStatus" class="text-center text-sm mt-2 text-gray-500"></p>
+                    </div>
+                </div>
+
+                <!-- Calorie Goal Chart -->
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)]">Calorie Progress</h2>
+                    <div class="chart-container relative h-64">
+                        <canvas id="calorieGoalChart"></canvas>
+                        <div id="calorieSummaryText" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <span class="text-xl font-bold text-gray-400">Loading...</span>
+                        </div>
+                    </div>
+                    <div class="text-center mt-3 text-sm text-gray-600">Goal: <span id="calorieGoalDisplay" class="font-semibold text-[var(--c-mid-blue)]">2000 kcal</span></div>
+                    <div class="mt-4 p-3 rounded-lg border-l-4 border-[var(--c-dark-blue)] bg-[var(--c-dark-blue)]/10 text-[var(--c-dark-blue)] font-bold flex justify-between">
+                        <span>Total Daily Calories:</span>
+                        <span id="totalDailyCalories">0 kcal</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- COLUMN 2: Nutrition Input and List -->
+            <section class="lg:col-span-1 space-y-6">
+                <!-- Nutrition Tracker Card -->
+                <div class="card">
+                    <h2 class="text-2xl font-semibold mb-4 text-[var(--c-dark-blue)]">Daily Nutrition Tracker</h2>
+                    
+                    <!-- Meal Type Dropdown Selector -->
+                    <div class="mb-6">
+                        <label for="mealTypeSelectorInput" class="block text-sm font-medium text-gray-700 mb-1">Select Meal Type</label>
+                        <select id="mealTypeSelectorInput" onchange="switchMealType(this.value)" class="input-field">
+                            <option value="breakfast">Breakfast</option>
+                            <option value="lunch">Lunch</option>
+                            <option value="dinner">Dinner</option>
+                            <option value="snacks">Snacks</option>
+                        </select>
+                    </div>
+
+                    <div id="mealContent">
+                        <!-- Manual Input Form -->
+                        <div class="space-y-4 mb-6">
+                            <form onsubmit="handleManualInput(event)" class="card p-4 border border-gray-200">
+                                <h4 class="font-semibold text-lg mb-3 flex items-center text-[var(--c-mid-blue)]"><i class="fas fa-keyboard mr-2"></i> Log New Item</h4>
+                                <input type="text" id="foodName" name="foodName" placeholder="Food name (e.g., Oatmeal)" required
+                                    class="input-field mb-2">
+                                <div class="grid grid-cols-2 gap-2 mb-3">
+                                    <input type="number" id="calories" name="calories" placeholder="Calories (kcal)*" required min="1"
+                                        class="input-field col-span-2">
+                                </div>
+                                <button type="submit" class="w-full bg-[var(--c-dark-blue)] text-white p-2 rounded-lg font-semibold hover:bg-[var(--c-mid-blue)] transition duration-200">
+                                    Log Meal
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Logged Meals List -->
+                        <h4 class="text-xl font-semibold mb-3 mt-6 text-[var(--c-dark-blue)]" id="mealViewHeader">Logged Items</h4>
+                        <div id="currentMealList" class="list-container space-y-2">
+                            <p class="text-center text-gray-500 py-4">No data loaded.</p>
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- Daily Summary Card (Moved from Column 1 to Column 2 for better flow) -->
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)]">Daily Summary</h2>
+                    <div class="space-y-3">
+                        <!-- Resting Heart Rate Display -->
+                        <div class="p-3 bg-gray-50 rounded-lg border-l-4 border-[var(--c-bright-red)] flex justify-between items-center">
+                            <span class="font-medium text-gray-700 flex items-center"><i class="fas fa-heart mr-2 text-[var(--c-bright-red)]"></i> Resting Heart Rate:</span>
+                            <span id="rhrDisplay" class="font-semibold text-[var(--c-dark-blue)]">N/A</span>
+                        </div>
+                        <!-- Sleep Duration Display -->
+                        <div class="p-3 bg-gray-50 rounded-lg border-l-4 border-[var(--c-green)] flex justify-between items-center">
+                            <span class="font-medium text-gray-700 flex items-center"><i class="fas fa-moon mr-2 text-[var(--c-green)]"></i> Sleep Duration:</span>
+                            <span id="sleepDisplay" class="font-semibold text-[var(--c-dark-blue)]">N/A</span>
+                        </div>
+                        <!-- Steps Count Display -->
+                        <div class="p-3 bg-gray-50 rounded-lg border-l-4 border-[var(--c-mid-blue)] flex justify-between items-center">
+                            <span class="font-medium text-gray-700 flex items-center"><i class="fas fa-shoe-prints mr-2 text-[var(--c-mid-blue)]"></i> Steps Count:</span>
+                            <span id="stepsDisplay" class="font-semibold text-[var(--c-dark-blue)]">N/A</span>
+                        </div>
+                         <!-- Notes Display -->
+                         <div class="p-3 bg-gray-50 rounded-lg text-sm italic text-gray-600 border-l-4 border-[var(--c-mid-blue)]">
+                            <h4 class="font-semibold text-base mb-1 text-[var(--c-dark-blue)]">Notes:</h4>
+                            <p id="notesDisplay">No detailed notes logged.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- COLUMN 3: Exercise Tracker and Weight Summary -->
+            <section class="lg:col-span-1 space-y-6">
+                
+                <!-- Exercise Tracker -->
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)]">Daily Exercise Tracker</h2>
+                    <form onsubmit="handleExerciseInput(event)" class="space-y-3 p-4 bg-gray-50 rounded-lg border border-gray-200 mb-4">
+                        <h4 class="font-semibold text-lg flex items-center text-[var(--c-green)]"><i class="fas fa-running mr-2"></i> Log Activity</h4>
+                        
+                        <div>
+                            <label for="activityType" class="block text-sm font-medium text-gray-700 mb-1">Activity Type</label>
+                            <select id="activityType" name="activityType" required class="input-field">
+                                <option value="">-- Select Activity --</option>
+                                <option value="Running">Running</option>
+                                <option value="Weight Lifting">Weight Lifting</option>
+                                <option value="Cycling">Cycling</option>
+                                <option value="Walking">Walking</option>
+                                <option value="Yoga">Yoga / Stretching</option>
+                                <option value="Swimming">Swimming</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="durationMinutes" class="block text-sm font-medium text-gray-700 mb-1">Duration (minutes)*</label>
+                            <input type="number" id="durationMinutes" name="durationMinutes" placeholder="e.g. 45" required min="1"
+                                class="input-field">
+                        </div>
+
+                        <!-- Average Heart Rate Input -->
+                        <div>
+                            <label for="avgHeartRate" class="block text-sm font-medium text-gray-700 mb-1">Average Heart Rate (BPM)</label>
+                            <input type="number" id="avgHeartRate" name="avgHeartRate" placeholder="e.g. 140 (Optional)" min="50" max="220"
+                                class="input-field">
+                        </div>
+
+                        <button type="submit" class="w-full bg-[var(--c-green)] text-white p-2 rounded-lg font-semibold hover:bg-[var(--c-green)]/90 transition duration-200">
+                            Log Exercise
+                        </button>
+                        <p id="exerciseStatus" class="text-center text-sm mt-2 text-gray-500"></p>
+                    </form>
+
+                    <!-- Exercise List -->
+                    <h4 class="text-xl font-semibold mb-3 mt-6 text-[var(--c-dark-blue)]">Logged Activities</h4>
+                    <div id="exerciseList" class="list-container space-y-2">
+                        <p class="text-center text-gray-500 py-4">No data loaded.</p>
+                    </div>
+                    
+                    <div class="mt-4 p-3 rounded-lg border-l-4 border-[var(--c-green)] bg-[var(--c-green)]/10 text-[var(--c-dark-blue)] font-bold flex justify-between">
+                        <span>Total Activity Duration:</span>
+                        <span id="totalDurationDisplay">0 minutes</span>
+                    </div>
+                </div>
+
+                <!-- Weight Summary Card (Summary only, chart moved to dashboard) -->
+                 <div class="card">
+                    <h2 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)]">Weight Status</h2>
+                    <div class="text-center mt-3 text-sm border-t pt-2">
+                        <p class="mb-2 text-gray-600">Your current weight and latest change.</p>
+                        <div class="flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg">
+                            <span class="text-2xl font-bold text-[var(--c-dark-blue)]" id="currentWeightDisplay">N/A</span>
+                            <span id="weightChangeDisplay" class="block text-sm mt-2 text-gray-600">Loading...</span>
+                            <p class="text-xs mt-2 text-gray-500">Weight changes calculated on save/edit.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+        </div> <!-- End of dailyTrackerPage -->
+
+        <!-- ---------------------------------------------------- -->
+        <!-- PAGE 2: DASHBOARD SUMMARY VIEW -->
+        <!-- ---------------------------------------------------- -->
+        <div id="dashboardPage" class="hidden space-y-8 p-4 md:p-8">
+            
+            <!-- Dashboard Header with Save Button -->
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold text-[var(--c-dark-blue)]">Progress Dashboard</h2>
+                <button onclick="saveDashboardAsImage()" class="mt-4 md:mt-0 px-4 py-2 bg-[var(--c-green)] text-white rounded-lg font-semibold hover:bg-[var(--c-green)]/90 transition duration-200 shadow-md" id="saveDashboardBtn">
+                    <i class="fas fa-camera mr-2"></i> Save Dashboard as Image
+                </button>
+            </div>
+            
+            <!-- Row 1: Calorie, Activity, and Weight Trends -->
+            <!-- Use grid-cols-1 on mobile, grid-cols-2 on tablet, grid-cols-3 on desktop -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+                <!-- Weekly Calorie Trend Chart -->
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)] flex items-center"><i class="fas fa-utensils mr-2"></i> Weekly Calorie Trend</h3>
+                    <div class="chart-container h-72">
+                        <canvas id="weeklyCalorieTrendChart"></canvas>
+                        <div id="calorieTrendPlaceholder" class="placeholder hidden">
+                            <i class="fas fa-utensils text-4xl mb-2 text-gray-400"></i>
+                            <p class="italic text-sm">Log meals over several days to see the trend (Last 7 Days).</p>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-sm text-gray-600 text-center">Calories consumed vs. Daily Goal (Last 7 Days).</div>
+                </div>
+
+                <!-- Weekly Activity Chart -->
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)] flex items-center"><i class="fas fa-running mr-2"></i> Weekly Activity Minutes</h3>
+                    <div class="chart-container h-72">
+                        <canvas id="weeklyActivityChart"></canvas>
+                        <div id="activityChartPlaceholder" class="placeholder hidden">
+                            <i class="fas fa-chart-bar text-4xl mb-2 text-gray-400"></i>
+                            <p class="italic text-sm">Log activities to see a weekly breakdown (Last 7 Days).</p>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-sm text-gray-600 text-center">Total duration stacked by activity type (Last 7 Days).</div>
+                </div>
+                
+                <!-- Weight Trend Chart -->
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)] flex items-center"><i class="fas fa-balance-scale mr-2"></i> Weight Trend</h3>
+                    <div class="chart-container h-72">
+                        <canvas id="weightTrendChart" class=""></canvas>
+                        <div id="weightTrendPlaceholder" class="placeholder">
+                            <i class="fas fa-chart-line text-4xl mb-2 text-gray-400"></i>
+                            <p class="italic text-sm">Log at least two weight entries to see the trend.</p>
+                            <p class="text-xs mt-1 text-gray-500">Weight is recorded when saving Daily Metrics.</p>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-sm text-gray-600 text-center">Track your weight loss/gain journey over time.</div>
+                </div>
+                
+            </div>
+
+            <!-- Row 2: Combined Weekly Health Metrics Trends (Restored to its own row) -->
+            <div class="grid grid-cols-1 gap-6">
+                <div class="card">
+                    <h3 class="text-xl font-semibold mb-4 text-[var(--c-dark-blue)] flex items-center"><i class="fas fa-chart-area mr-2"></i> Combined Weekly Health Trends</h3>
+                    <div id="combinedHealthMetricsChartContainer" class="chart-container h-72">
+                        <canvas id="combinedHealthMetricsChart"></canvas>
+                        <div id="combinedHealthPlaceholder" class="placeholder hidden h-full">
+                            <i class="fas fa-chart-area text-4xl mb-2 text-gray-400"></i>
+                            <p class="italic text-sm">Log your daily metrics (Sleep, RHR, Steps) for at least two days to see the combined trend.</p>
+                        </div>
+                    </div>
+                    <p class="text-center text-sm text-gray-600 mt-2">The metrics are plotted on a normalized 0-100 scale for trend comparison.</p>
+                </div>
+            </div>
+
+        </div> <!-- End of dashboardPage -->
+
+    </main>
+
+    <!-- Edit Modal Structure -->
+    <div id="editModal" class="fixed inset-0 z-50 hidden bg-gray-900 bg-opacity-75 items-center justify-center p-4" onclick="if(event.target.id === 'editModal') closeEditModal()">
+        <div class="card w-full max-w-lg shadow-2xl transform transition duration-300 scale-100">
+            <h3 class="text-2xl font-bold mb-4 text-[var(--c-dark-blue)]" id="editModalTitle">Edit Item</h3>
+            <form id="editForm" onsubmit="handleEditSave(event)" class="space-y-4">
+                <!-- Hidden fields to store context -->
+                <input type="hidden" id="editItemId">
+                <input type="hidden" id="editItemType">
+                <input type="hidden" id="editItemMealType">
+                
+                <!-- Dynamic Content goes here (e.g., Food Name, Calories, Activity, Duration) -->
+                <div id="editFormFields">
+                    <!-- Inputs will be dynamically inserted here by showEditModal -->
+                </div>
+                
+                <div class="flex justify-end space-x-3 mt-6">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 bg-gray-300 text-gray-800 rounded-lg font-semibold hover:bg-gray-400 transition duration-200">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-[var(--c-mid-blue)] text-white rounded-lg font-semibold hover:bg-[var(--c-dark-blue)] transition duration-200">
+                        <i class="fas fa-save mr-1"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const LOCAL_STORAGE_KEY = 'wellnessTrackerState_v3'; // Updated to V3 for new metricsHistory structure
+        let activeMealType = 'breakfast';
+        let currentPage = 'tracker';
+
+        // Initial/Default Global Data State (will be overwritten by localStorage)
+        let trackerState = {
+            // dailyMetrics holds the *current* day's inputs for the tracker page fields
+            dailyMetrics: { weight: null, calorieGoal: 2000, sleepDuration: null, restingHeartRate: null, notes: '', stepsCount: null },
+            nutritionData: { breakfast: [], lunch: [], dinner: [], snacks: [] },
+            exerciseData: [], 
+            // metricsHistory stores a snapshot of all daily metrics for trending
+            metricsHistory: [], // [{ date, weight, calorieGoal, sleepDuration, restingHeartRate, stepsCount, notes }]
+        };
+        
+        // Chart configuration colors
+        const chartColors = {
+            dark_blue: 'rgb(10, 36, 99)',
+            mid_blue: 'rgb(62, 146, 204)',
+            bright_red: 'rgb(216, 49, 91)',
+            c_green: 'rgb(61, 204, 123)',
+            c_white: 'rgb(255, 255, 255)',
+            c_light_gray: 'rgb(249, 250, 251)',
+            mid_blue_bg: 'rgba(62, 146, 204, 0.2)',
+            green_bg: 'rgba(61, 204, 123, 0.2)',
+            red_bg: 'rgba(216, 49, 91, 0.2)',
+            // Specific colors for activity chart
+            activity_colors: {
+                'Running': 'rgba(255, 99, 132, 0.7)',
+                'Weight Lifting': 'rgba(54, 162, 235, 0.7)',
+                'Cycling': 'rgba(255, 206, 86, 0.7)',
+                'Walking': 'rgba(75, 192, 192, 0.7)',
+                'Yoga': 'rgba(153, 102, 255, 0.7)',
+                'Swimming': 'rgba(255, 159, 64, 0.7)',
+                'Other': 'rgba(100, 100, 100, 0.7)'
+            }
+        };
+        
+        // Normalization ranges for the combined health metrics chart
+        const normalizationRanges = {
+            sleepDuration: { min: 4, max: 10, unit: 'hrs', label: 'Sleep Duration' },
+            restingHeartRate: { min: 40, max: 80, unit: 'BPM', label: 'Resting Heart Rate' },
+            stepsCount: { min: 2000, max: 15000, unit: 'steps', label: 'Steps Count' }
+        };
+
+        // --- Utility Functions ---
+
+        const todayDate = () => new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+        
+        /** Gets dates for the last N days including today. */
+        function getLastNDays(n = 7) {
+            const dates = [];
+            for (let i = n - 1; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                dates.push(d.toISOString().slice(0, 10));
+            }
+            return dates;
+        }
+
+        /** Gets data for a specific metric over the last N days. */
+        function getMetricDataForLastNDays(n, metricKey, history) {
+            const dates = getLastNDays(n);
+            // Include raw data and normalized data
+            const data = dates.map(date => {
+                const entry = history.find(h => h.date === date);
+                const rawValue = entry && entry[metricKey] !== null && entry[metricKey] !== undefined ? entry[metricKey] : null;
+                
+                if (rawValue === null) {
+                    return { raw: null, normalized: null };
+                }
+                
+                const range = normalizationRanges[metricKey];
+                const normalized = normalizeValue(rawValue, range.min, range.max);
+                
+                return { raw: rawValue, normalized: normalized };
+            });
+            return { dates: dates, data: data };
+        }
+        
+        /** Scales a value between 0 and 100 based on defined min/max. */
+        function normalizeValue(value, min, max) {
+            if (value === null || value === undefined) return null;
+            if (max <= min) return 50; // Return middle point for invalid range
+            
+            // Clamp the value within the defined range before scaling
+            const clampedValue = Math.max(min, Math.min(max, value));
+            
+            // Scale to 0-100
+            return ((clampedValue - min) / (max - min)) * 100;
+        }
+        
+        /** Gets the historical entry for today, or creates a default one. */
+        function getOrCreateTodayMetrics(date) {
+            let todayEntry = trackerState.metricsHistory.find(e => e.date === date);
+
+            if (!todayEntry) {
+                todayEntry = {
+                    date: date,
+                    weight: null, 
+                    calorieGoal: trackerState.dailyMetrics.calorieGoal || 2000, 
+                    sleepDuration: null, 
+                    restingHeartRate: null, 
+                    stepsCount: null, 
+                    notes: ''
+                };
+                trackerState.metricsHistory.push(todayEntry);
+                // Ensure history is sorted by date
+                trackerState.metricsHistory.sort((a, b) => new Date(a.date) - new Date(b.date));
+            }
+            return todayEntry;
+        }
+
+
+        // --- PAGE NAVIGATION ---
+
+        window.showPage = (pageName) => {
+            currentPage = pageName;
+            
+            document.getElementById('dailyTrackerPage').classList.add('hidden');
+            document.getElementById('dashboardPage').classList.add('hidden');
+            document.getElementById('tracker-nav').classList.remove('active');
+            document.getElementById('dashboard-nav').classList.remove('active');
+
+            if (pageName === 'tracker') {
+                document.getElementById('dailyTrackerPage').classList.remove('hidden');
+                document.getElementById('tracker-nav').classList.add('active');
+                // Only need to update the daily chart here
+                updateGoalChart(); 
+            } else if (pageName === 'dashboard') {
+                document.getElementById('dashboardPage').classList.remove('hidden');
+                document.getElementById('dashboard-nav').classList.add('active');
+                // Trigger trend chart generation when entering the dashboard
+                updateDashboardCharts();
+            }
+        }
+        
+        function updateDashboardCharts() {
+            createWeeklyCalorieTrendChart();
+            createWeightTrendChart(trackerState.metricsHistory);
+            createWeeklyActivityChart(trackerState.exerciseData);
+            createCombinedWeeklyHealthChart(trackerState.metricsHistory);
+        }
+
+        // --- LOCAL STORAGE HANDLING (unchanged) ---
+
+        /** Loads state from localStorage. */
+        function loadStateFromLocalStorage() {
+            try {
+                const serializedState = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (serializedState === null) {
+                    return undefined; 
+                }
+                const loadedState = JSON.parse(serializedState);
+                
+                // Merge loaded state with default to ensure all keys exist
+                trackerState = {
+                    ...trackerState,
+                    ...loadedState,
+                    dailyMetrics: { ...trackerState.dailyMetrics, ...loadedState.dailyMetrics },
+                    nutritionData: { ...trackerState.nutritionData, ...loadedState.nutritionData },
+                    // Ensure history is always an array
+                    metricsHistory: loadedState.metricsHistory || [],
+                };
+                
+                // Load today's metrics from history for display on the tracker page
+                const todayEntry = trackerState.metricsHistory.find(e => e.date === todayDate());
+                if (todayEntry) {
+                    trackerState.dailyMetrics = { ...trackerState.dailyMetrics, ...todayEntry };
+                }
+                
+                document.getElementById('localSyncStatus').textContent = `Data loaded from last session (${new Date().toLocaleTimeString()}).`;
+                
+            } catch (err) {
+                console.error("Error loading state from localStorage:", err);
+                document.getElementById('localSyncStatus').textContent = 'Error loading local data. Starting fresh.';
+            }
+        }
+
+        /** Saves the entire current trackerState to localStorage. */
+        function saveStateToLocalStorage() {
+            try {
+                const serializedState = JSON.stringify(trackerState);
+                localStorage.setItem(LOCAL_STORAGE_KEY, serializedState);
+                document.getElementById('localSyncStatus').textContent = `Data saved locally (${new Date().toLocaleTimeString()}).`;
+            } catch (err) {
+                console.error("Error saving state to localStorage:", err);
+                document.getElementById('localSyncStatus').textContent = 'Error saving local data!';
+            }
+        }
+        
+        /** Combines all UI update calls after state is loaded/changed. */
+        function updateUIFromState() {
+             updateMetricsUI();
+             updateExerciseUI();
+             updateNutritionUI();
+             updateGoalChart();
+             
+             // If on dashboard page, update charts too
+             if (currentPage === 'dashboard') {
+                updateDashboardCharts();
+             }
+             
+             document.getElementById('mealTypeSelectorInput').value = activeMealType;
+        }
+        
+        // --- Data Handlers - Metrics & History (unchanged logic) ---
+        
+        window.saveMetrics = () => {
+            const date = todayDate();
+            
+            // Read inputs
+            const weight = parseFloat(document.getElementById('weightInput').value) || null;
+            const calorieGoal = parseFloat(document.getElementById('calorieGoalInput').value) || 2000;
+            const sleepDuration = parseFloat(document.getElementById('sleepDurationInput').value) || null;
+            const restingHeartRate = parseFloat(document.getElementById('restingHeartRateInput').value) || null;
+            const stepsCount = parseInt(document.getElementById('stepsCountInput').value) || null; 
+            const notes = document.getElementById('notesInput').value.trim();
+
+            // Find or create today's historical entry
+            const todayEntry = getOrCreateTodayMetrics(date);
+            
+            // Update historical entry
+            todayEntry.weight = weight;
+            todayEntry.calorieGoal = calorieGoal;
+            todayEntry.sleepDuration = sleepDuration;
+            todayEntry.restingHeartRate = restingHeartRate;
+            todayEntry.stepsCount = stepsCount;
+            todayEntry.notes = notes;
+            
+            // Also update the dailyMetrics temporary state (for input fields)
+            trackerState.dailyMetrics = { ...todayEntry };
+
+            saveStateToLocalStorage();
+            updateUIFromState();
+            
+            document.getElementById('metricStatus').textContent = 'Daily metrics saved successfully.';
+            setTimeout(() => document.getElementById('metricStatus').textContent = '', 3000);
+        }
+
+        window.clearDailyMetrics = () => {
+            // Replaced alert/confirm with custom modal message if I were building a full production app,
+            // but for this single-file HTML app, sticking to basic browser functions for simplicity.
+            if (!confirm("Are you sure you want to clear TODAY's Weight, Sleep, RHR, Steps, and Notes?")) {
+                return;
+            }
+
+            const date = todayDate();
+            
+            // Remove the entry from history
+            trackerState.metricsHistory = trackerState.metricsHistory.filter(entry => entry.date !== date);
+
+            // Reset dailyMetrics state to default, keeping the goal if set
+            trackerState.dailyMetrics = {
+                weight: null, 
+                calorieGoal: trackerState.dailyMetrics.calorieGoal || 2000, 
+                sleepDuration: null, 
+                restingHeartRate: null, 
+                stepsCount: null, 
+                notes: ''
+            };
+            
+            saveStateToLocalStorage();
+            updateUIFromState(); 
+            
+            document.getElementById('metricStatus').textContent = 'Today\'s metrics cleared successfully.';
+            setTimeout(() => document.getElementById('metricStatus').textContent = '', 3000);
+        }
+
+        // --- Data Handlers - Exercise & Nutrition (unchanged) ---
+
+        window.handleExerciseInput = (event) => {
+            event.preventDefault();
+
+            const form = event.target;
+            const activity = form.activityType.value.trim();
+            const duration = parseFloat(form.durationMinutes.value);
+            const avgHeartRate = parseFloat(form.avgHeartRate.value) || null;
+
+            if (!activity || !duration || duration <= 0) {
+                document.getElementById('exerciseStatus').textContent = 'Please enter a valid activity and duration.';
+                setTimeout(() => document.getElementById('exerciseStatus').textContent = '', 3000);
+                return;
+            }
+
+            const entry = {
+                id: Date.now(), 
+                date: todayDate(),
+                activity: activity,
+                duration_minutes: duration,
+                avg_heart_rate: avgHeartRate,
+            };
+            
+            trackerState.exerciseData.push(entry);
+            saveStateToLocalStorage();
+            updateUIFromState();
+            
+            form.reset();
+            document.getElementById('exerciseStatus').textContent = 'Exercise logged successfully!';
+            setTimeout(() => document.getElementById('exerciseStatus').textContent = '', 3000);
+        }
+        
+        function saveEditedExercise(id, newActivity, newDuration, newRHR) {
+            const idNum = parseInt(id);
+            const index = trackerState.exerciseData.findIndex(e => e.id === idNum);
+            
+            if (index !== -1) {
+                trackerState.exerciseData[index].activity = newActivity;
+                trackerState.exerciseData[index].duration_minutes = newDuration;
+                trackerState.exerciseData[index].avg_heart_rate = newRHR;
+                saveStateToLocalStorage();
+                updateUIFromState();
+                return true;
+            }
+            return false;
+        }
+
+        window.removeExerciseEntry = (id) => {
+            if (!confirm("Are you sure you want to remove this exercise entry?")) return;
+            trackerState.exerciseData = trackerState.exerciseData.filter(entry => entry.id !== id);
+            saveStateToLocalStorage();
+            updateUIFromState();
+        }
+        
+        function saveNutritionEntry(mealType, entryName, calories) {
+            const nutritionData = trackerState.nutritionData;
+            
+            const entry = {
+                id: Date.now(),
+                date: todayDate(),
+                mealType: mealType,
+                name: entryName,
+                calories: Number(calories) || 0,
+            };
+            
+            if (nutritionData[mealType]) {
+                nutritionData[mealType].push(entry);
+            }
+            
+            saveStateToLocalStorage();
+            updateUIFromState();
+        }
+        
+        function saveEditedNutrition(id, mealType, newName, newCalories) {
+            const idNum = parseInt(id);
+            const mealList = trackerState.nutritionData[mealType];
+            const index = mealList.findIndex(e => e.id === idNum);
+
+            if (index !== -1) {
+                mealList[index].name = newName;
+                mealList[index].calories = Number(newCalories);
+                saveStateToLocalStorage();
+                updateUIFromState();
+                return true;
+            }
+            return false;
+        }
+
+        window.removeNutritionEntry = (mealType, id) => {
+            if (!confirm("Are you sure you want to remove this food item?")) return;
+            
+            const nutritionData = trackerState.nutritionData;
+            
+            if (nutritionData[mealType]) {
+                nutritionData[mealType] = nutritionData[mealType].filter(entry => entry.id !== id);
+                saveStateToLocalStorage();
+                updateUIFromState(); 
+            }
+        }
+        
+        // --- Modal/Editing Logic (unchanged) ---
+
+        window.showEditModal = (type, id) => {
+            const modal = document.getElementById('editModal');
+            const titleEl = document.getElementById('editModalTitle');
+            const fieldsEl = document.getElementById('editFormFields');
+            
+            document.getElementById('editItemId').value = id;
+            document.getElementById('editItemType').value = type;
+            fieldsEl.innerHTML = '';
+
+            if (type === 'nutrition') {
+                const mealType = activeMealType;
+                document.getElementById('editItemMealType').value = mealType;
+                const item = trackerState.nutritionData[mealType].find(e => e.id === id);
+                if (!item) return;
+
+                titleEl.textContent = `Edit Meal: ${item.name}`;
+                fieldsEl.innerHTML = `
+                    <div>
+                        <label for="editFoodName" class="block text-sm font-medium text-gray-700 mb-1">Food Name</label>
+                        <input type="text" id="editFoodName" value="${item.name}" required class="input-field">
+                    </div>
+                    <div>
+                        <label for="editCalories" class="block text-sm font-medium text-gray-700 mb-1">Calories (kcal)</label>
+                        <input type="number" id="editCalories" value="${item.calories}" required min="1" class="input-field">
+                    </div>
+                `;
+
+            } else if (type === 'exercise') {
+                const item = trackerState.exerciseData.find(e => e.id === id);
+                if (!item) return;
+
+                titleEl.textContent = `Edit Activity: ${item.activity}`;
+                
+                const activityOptions = Object.keys(chartColors.activity_colors).map(activity => 
+                    `<option value="${activity}" ${item.activity === activity ? 'selected' : ''}>${activity}</option>`
+                ).join('');
+
+                fieldsEl.innerHTML = `
+                    <div>
+                        <label for="editActivityType" class="block text-sm font-medium text-gray-700 mb-1">Activity Type</label>
+                        <select id="editActivityType" required class="input-field">
+                            ${activityOptions}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="editDurationMinutes" class="block text-sm font-medium text-gray-700 mb-1">Duration (minutes)</label>
+                        <input type="number" id="editDurationMinutes" value="${item.duration_minutes}" required min="1" class="input-field">
+                    </div>
+                    <div>
+                        <label for="editAvgHeartRate" class="block text-sm font-medium text-gray-700 mb-1">Average Heart Rate (BPM)</label>
+                        <input type="number" id="editAvgHeartRate" value="${item.avg_heart_rate || ''}" min="50" max="220" class="input-field" placeholder="Optional">
+                    </div>
+                `;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        window.closeEditModal = () => {
+            document.getElementById('editModal').classList.add('hidden');
+        }
+
+        window.handleEditSave = (event) => {
+            event.preventDefault();
+            
+            const itemId = document.getElementById('editItemId').value;
+            const itemType = document.getElementById('editItemType').value;
+            let success = false;
+
+            if (itemType === 'nutrition') {
+                const mealType = document.getElementById('editItemMealType').value;
+                const newName = document.getElementById('editFoodName').value.trim();
+                const newCalories = document.getElementById('editCalories').value;
+                if (newName && newCalories > 0) {
+                    success = saveEditedNutrition(itemId, mealType, newName, newCalories);
+                }
+
+            } else if (itemType === 'exercise') {
+                const newActivity = document.getElementById('editActivityType').value;
+                const newDuration = parseFloat(document.getElementById('editDurationMinutes').value);
+                const newRHR = parseFloat(document.getElementById('editAvgHeartRate').value) || null;
+                if (newActivity && newDuration > 0) {
+                    success = saveEditedExercise(itemId, newActivity, newDuration, newRHR);
+                }
+            }
+            
+            if (success) {
+                closeEditModal();
+            } else {
+                console.error("Error saving data. Please check your inputs.");
+            }
+        }
+        
+        // --- UI Update and Charting ---
+
+        function calculateTotalCalories() {
+            const nutritionData = trackerState.nutritionData;
+            let totalCalories = 0;
+            
+            Object.values(nutritionData).forEach(mealEntries => {
+                mealEntries.forEach(entry => {
+                    if (entry.date === todayDate()) {
+                        totalCalories += entry.calories;
+                    }
+                });
+            });
+            return totalCalories;
+        }
+        
+        function calculateCaloriesForDate(date) {
+            const nutritionData = trackerState.nutritionData;
+            let totalCalories = 0;
+            Object.values(nutritionData).forEach(mealEntries => {
+                mealEntries.forEach(entry => {
+                    if (entry.date === date) {
+                        totalCalories += entry.calories;
+                    }
+                });
+            });
+            return totalCalories;
+        }
+
+        function updateNutritionUI() {
+            const dailyMetrics = trackerState.dailyMetrics;
+            const nutritionData = trackerState.nutritionData;
+            
+            const totalCalories = calculateTotalCalories();
+            const calorieGoal = dailyMetrics.calorieGoal || 2000;
+            
+            document.getElementById('calorieGoalDisplay').textContent = `${calorieGoal.toFixed(0)} kcal`;
+
+            // 1. Update Active Meal List
+            const listContainer = document.getElementById('currentMealList');
+            listContainer.innerHTML = ''; 
+            const currentMealEntries = nutritionData[activeMealType] || [];
+            
+            document.getElementById('mealViewHeader').textContent = `${activeMealType.charAt(0).toUpperCase() + activeMealType.slice(1)} Items`;
+            
+            const todayMealEntries = currentMealEntries.filter(entry => entry.date === todayDate());
+            
+            if (todayMealEntries.length === 0) {
+                listContainer.innerHTML = `<p class="text-center text-gray-500 py-4">No ${activeMealType} logged today.</p>`;
+            } else {
+                todayMealEntries.forEach(entry => {
+                    const listItem = document.createElement('div');
+                    listItem.className = 'flex justify-between items-center py-2 px-3 mb-1 bg-gray-50 rounded-lg border border-gray-200';
+                    listItem.innerHTML = `
+                        <div class="flex-grow flex items-center">
+                            <span class="font-medium text-sm">${entry.name}</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm text-gray-600 mr-1">${entry.calories.toFixed(0)} Cal</span>
+                            <button onclick="showEditModal('nutrition', ${entry.id})" class="edit-btn" title="Edit Food Item">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="removeNutritionEntry('${activeMealType}', ${entry.id})" class="remove-btn" title="Remove Food Item">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    `;
+                    listContainer.appendChild(listItem);
+                });
+            }
+
+            // 2. Update Total Calorie Count
+            document.getElementById('totalDailyCalories').textContent = `${totalCalories.toFixed(0)} kcal`;
+        }
+        
+        function updateExerciseUI() {
+            const listContainer = document.getElementById('exerciseList');
+            listContainer.innerHTML = '';
+            
+            const exerciseData = trackerState.exerciseData.filter(entry => entry.date === todayDate()) || [];
+
+            const totalDuration = exerciseData.reduce((sum, entry) => sum + entry.duration_minutes, 0);
+            document.getElementById('totalDurationDisplay').textContent = `${totalDuration.toFixed(0)} minutes`;
+
+            if (exerciseData.length === 0) {
+                listContainer.innerHTML = `<p class="text-center text-gray-500 py-4">No activities logged today.</p>`;
+            } else {
+                exerciseData.forEach(entry => {
+                    const listItem = document.createElement('div');
+                    listItem.className = 'flex justify-between items-center py-2 px-3 mb-1 bg-gray-50 rounded-lg border border-gray-200';
+                    listItem.innerHTML = `
+                        <div class="flex-grow flex items-center">
+                            <span class="font-medium text-sm text-[var(--c-dark-blue)]">${entry.activity}</span>
+                            <span class="text-xs ml-2 text-gray-500">${entry.avg_heart_rate ? `(${entry.avg_heart_rate} BPM)` : ''}</span>
+                        </div>
+                        <div class="text-right flex items-center space-x-2">
+                            <span class="text-sm text-[var(--c-green)] font-semibold">${entry.duration_minutes.toFixed(0)} mins</span>
+                            <button onclick="showEditModal('exercise', ${entry.id})" class="edit-btn" title="Edit Exercise">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="removeExerciseEntry(${entry.id})" class="remove-btn" title="Remove Exercise">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    `;
+                    listContainer.appendChild(listItem);
+                });
+            }
+        }
+        
+        function updateMetricsUI() {
+            const dailyMetrics = trackerState.dailyMetrics;
+            const history = trackerState.metricsHistory;
+            
+            // Update inputs with current state
+            document.getElementById('weightInput').value = dailyMetrics.weight || '';
+            document.getElementById('calorieGoalInput').value = dailyMetrics.calorieGoal || 2000;
+            document.getElementById('sleepDurationInput').value = dailyMetrics.sleepDuration || '';
+            document.getElementById('restingHeartRateInput').value = dailyMetrics.restingHeartRate || '';
+            document.getElementById('stepsCountInput').value = dailyMetrics.stepsCount || ''; 
+            document.getElementById('notesInput').value = dailyMetrics.notes || '';
+
+            // Update summary display
+            const weight = dailyMetrics.weight;
+            const sleepDuration = dailyMetrics.sleepDuration;
+            const restingHeartRate = dailyMetrics.restingHeartRate; 
+            const stepsCount = dailyMetrics.stepsCount; 
+            
+            document.getElementById('currentWeightDisplay').textContent = weight ? `${weight.toFixed(1)} kg` : 'N/A';
+            
+            let weightChange = 0;
+            let lastWeightEntry = null;
+
+            // Find the most recent, non-null weight entry that is *not* today's entry
+            const todayDateStr = todayDate();
+            const recentWeights = history
+                .filter(entry => entry.weight !== null && entry.weight !== undefined && entry.date < todayDateStr)
+                .sort((a, b) => new Date(b.date) - new Date(a.date)); // Sort descending
+
+            const todayEntry = history.find(entry => entry.date === todayDateStr && entry.weight !== null);
+
+            if (todayEntry && recentWeights.length > 0) {
+                lastWeightEntry = recentWeights[0];
+                weightChange = todayEntry.weight - lastWeightEntry.weight;
+            }
+            
+            const weightChangeEl = document.getElementById('weightChangeDisplay');
+            if (!todayEntry || recentWeights.length === 0) {
+                 weightChangeEl.textContent = 'Log more entries for trend.';
+                 weightChangeEl.className = 'text-sm font-medium text-gray-500';
+            } else {
+                 weightChangeEl.textContent = `${weightChange > 0 ? '+' : ''}${weightChange.toFixed(1)} kg from ${new Date(lastWeightEntry.date).toLocaleDateString()}`;
+                 weightChangeEl.className = 'text-sm font-medium ' + (
+                    weightChange < 0 ? 'text-green-600' : 
+                    (weightChange > 0 ? 'text-red-600' : 'text-gray-600')
+                );
+            }
+            
+            document.getElementById('sleepDisplay').textContent = sleepDuration ? `${sleepDuration} hours` : 'N/A';
+            document.getElementById('rhrDisplay').textContent = restingHeartRate ? `${restingHeartRate} BPM` : 'N/A';
+            document.getElementById('stepsDisplay').textContent = stepsCount !== null ? `${stepsCount.toLocaleString()} steps` : 'N/A'; 
+            document.getElementById('notesDisplay').textContent = dailyMetrics.notes || 'No detailed notes logged.';
+        }
+
+        let calorieChartInstance = null;
+        function updateGoalChart() {
+            const dailyMetrics = trackerState.dailyMetrics;
+            
+            const consumed = calculateTotalCalories();
+            const goal = dailyMetrics.calorieGoal || 2000;
+            const remaining = Math.max(0, goal - consumed);
+            const exceeded = consumed > goal ? consumed - goal : 0;
+            const remainingForChart = remaining > 0 ? remaining : 0;
+            
+            const dataPoints = consumed > goal 
+                ? [goal, exceeded] 
+                : [consumed, remainingForChart];
+            
+            const labels = consumed > goal 
+                ? ['Goal Consumed', 'Exceeded Goal'] 
+                : ['Consumed Calories', 'Remaining Goal'];
+            
+            const colors = consumed > goal 
+                ? [chartColors.dark_blue, chartColors.bright_red] 
+                : [chartColors.dark_blue, chartColors.mid_blue_bg];
+
+            if (calorieChartInstance) calorieChartInstance.destroy();
+            const ctx = document.getElementById('calorieGoalChart').getContext('2d');
+
+            calorieChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataPoints,
+                        backgroundColor: colors,
+                        hoverOffset: 4,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: chartColors.dark_blue, font: { size: 12, family: 'Inter' } } },
+                        tooltip: { callbacks: { label: (context) => `${context.label}: ${context.parsed.toFixed(0)} kcal` } }
+                    },
+                }
+            });
+            document.getElementById('calorieSummaryText').innerHTML = `<span class="text-3xl font-bold text-[var(--c-dark-blue)]">${consumed.toFixed(0)}</span> / ${goal.toFixed(0)} kcal`;
+        }
+        
+        let weeklyCalorieTrendChartInstance = null;
+        function createWeeklyCalorieTrendChart() {
+            const chartEl = document.getElementById('weeklyCalorieTrendChart');
+            const placeholderEl = document.getElementById('calorieTrendPlaceholder');
+            
+            const last7Days = getLastNDays(7);
+            const calorieData = last7Days.map(date => calculateCaloriesForDate(date));
+            
+            // FIX: Calculate the calorie goal for *each* day based on history
+            const calorieGoalLine = last7Days.map(date => {
+                const entry = trackerState.metricsHistory.find(h => h.date === date);
+                // Use the recorded calorieGoal, or default to 2000 if not found/logged.
+                return (entry && entry.calorieGoal) ? entry.calorieGoal : 2000;
+            });
+
+            const chartLabels = last7Days.map(date => new Date(date).toLocaleDateString('en-US', { weekday: 'short' }));
+
+            if (weeklyCalorieTrendChartInstance) weeklyCalorieTrendChartInstance.destroy();
+
+            const meaningfulDataCount = calorieData.filter(c => c !== null && c !== 0).length;
+            if (meaningfulDataCount < 2) {
+                chartEl.classList.add('hidden');
+                placeholderEl.classList.remove('hidden');
+                return;
+            } else {
+                chartEl.classList.remove('hidden');
+                placeholderEl.classList.add('hidden');
+            }
+
+            const ctx = chartEl.getContext('2d');
+            weeklyCalorieTrendChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartLabels,
+                    datasets: [
+                        {
+                            label: 'Calories Consumed',
+                            data: calorieData,
+                            fill: true,
+                            backgroundColor: chartColors.dark_blue + '1A', 
+                            borderColor: chartColors.dark_blue,
+                            tension: 0.3,
+                            pointBackgroundColor: chartColors.dark_blue,
+                            pointRadius: 4,
+                        },
+                         {
+                            label: 'Daily Goal',
+                            data: calorieGoalLine,
+                            fill: false,
+                            borderColor: chartColors.c_green,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            borderWidth: 1.5,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${context.parsed.y !== null ? context.parsed.y.toFixed(0) : 'N/A'}` } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Calories (kcal)' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        let weightChartInstance = null;
+        function createWeightTrendChart(history) {
+            
+            const filteredHistory = history.filter(item => item.weight !== null && item.weight !== undefined);
+
+            const data = getMetricDataForLastNDays(30, 'weight', filteredHistory);
+            
+            const chartLabels = data.dates.map(date => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+            // Extract raw weight data
+            const dataPoints = data.data.map(item => item.raw); 
+
+            if (weightChartInstance) weightChartInstance.destroy();
+            
+            const chartEl = document.getElementById('weightTrendChart');
+            const placeholderEl = document.getElementById('weightTrendPlaceholder');
+
+            // Only consider entries with weight logged
+            const meaningfulDataCount = dataPoints.filter(w => w !== null).length;
+
+            if (meaningfulDataCount < 2) {
+                 chartEl.classList.add('hidden');
+                 placeholderEl.classList.remove('hidden');
+                 return;
+            } else {
+                 chartEl.classList.remove('hidden');
+                 placeholderEl.classList.add('hidden');
+            }
+
+            const ctx = chartEl.getContext('2d');
+            weightChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        label: 'Weight (kg)',
+                        data: dataPoints,
+                        fill: true,
+                        backgroundColor: chartColors.mid_blue_bg,
+                        borderColor: chartColors.mid_blue,
+                        tension: 0.2,
+                        pointBackgroundColor: chartColors.mid_blue,
+                        pointBorderColor: '#fff',
+                        pointHoverRadius: 6,
+                        pointRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: false, title: { display: true, text: 'Weight (kg)' }, grid: { color: 'rgba(0, 0, 0, 0.05)' } }, x: { grid: { display: false } } }
+                }
+            });
+        }
+        
+        let activityChartInstance = null;
+        function createWeeklyActivityChart(exerciseData) {
+            
+            const chartEl = document.getElementById('weeklyActivityChart');
+            const placeholderEl = document.getElementById('activityChartPlaceholder');
+
+            const activityTypes = Object.keys(chartColors.activity_colors);
+            const weeklyData = {}; 
+            const last7Days = getLastNDays(7);
+
+            last7Days.forEach(date => {
+                weeklyData[date] = activityTypes.reduce((acc, type) => ({ ...acc, [type]: 0 }), {});
+            });
+
+            exerciseData.forEach(entry => {
+                const date = entry.date;
+                const activity = entry.activity;
+                if (last7Days.includes(date) && activityTypes.includes(activity)) {
+                    weeklyData[date][activity] += entry.duration_minutes;
+                }
+            });
+
+            const chartLabels = last7Days.map(date => new Date(date).toLocaleDateString('en-US', { weekday: 'short' }));
+            const datasets = activityTypes.map(type => {
+                return {
+                    label: type,
+                    data: last7Days.map(date => weeklyData[date][type]),
+                    backgroundColor: chartColors.activity_colors[type],
+                    stack: 'Stack 1'
+                };
+            }).filter(dataset => dataset.data.some(minutes => minutes > 0));
+
+            if (activityChartInstance) activityChartInstance.destroy();
+            
+            if (datasets.length === 0) {
+                 chartEl.classList.add('hidden');
+                 placeholderEl.classList.remove('hidden');
+                 return;
+            } else {
+                 chartEl.classList.remove('hidden');
+                 placeholderEl.classList.add('hidden');
+            }
+
+            const ctx = chartEl.getContext('2d');
+            activityChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartLabels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { display: false }
+                        },
+                        y: {
+                            stacked: true,
+                            title: {
+                                display: true,
+                                text: 'Minutes'
+                            },
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { size: 10 }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ${context.parsed.y.toFixed(0)} mins`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        let combinedHealthMetricsChartInstance = null;
+        function createCombinedWeeklyHealthChart(history) {
+            
+            if (combinedHealthMetricsChartInstance) combinedHealthMetricsChartInstance.destroy();
+
+            const sleepData = getMetricDataForLastNDays(7, 'sleepDuration', history);
+            const rhrData = getMetricDataForLastNDays(7, 'restingHeartRate', history);
+            const stepsData = getMetricDataForLastNDays(7, 'stepsCount', history);
+            
+            const chartLabels = sleepData.dates.map(date => new Date(date).toLocaleDateString('en-US', { weekday: 'short' }));
+            
+            // Check if there is enough data
+            const allDataPoints = [
+                ...sleepData.data.map(d => d.raw), 
+                ...rhrData.data.map(d => d.raw), 
+                ...stepsData.data.map(d => d.raw)
+            ];
+            
+            const meaningfulDataCount = allDataPoints.filter(d => d !== null).length;
+            const chartEl = document.getElementById('combinedHealthMetricsChart');
+            const placeholderEl = document.getElementById('combinedHealthPlaceholder');
+
+            if (meaningfulDataCount < 2) {
+                 chartEl.classList.add('hidden');
+                 placeholderEl.classList.remove('hidden');
+                 return;
+            } else {
+                 chartEl.classList.remove('hidden');
+                 placeholderEl.classList.add('hidden');
+            }
+            
+            const datasets = [
+                {
+                    label: normalizationRanges.sleepDuration.label,
+                    data: sleepData.data.map(d => d.normalized),
+                    raw_data: sleepData.data.map(d => d.raw),
+                    unit: normalizationRanges.sleepDuration.unit,
+                    borderColor: chartColors.c_green,
+                    backgroundColor: chartColors.c_green + '22',
+                    fill: false,
+                    tension: 0.3,
+                    pointRadius: 4,
+                },
+                {
+                    label: normalizationRanges.restingHeartRate.label,
+                    data: rhrData.data.map(d => d.normalized),
+                    raw_data: rhrData.data.map(d => d.raw),
+                    unit: normalizationRanges.restingHeartRate.unit,
+                    borderColor: chartColors.bright_red,
+                    backgroundColor: chartColors.bright_red + '22',
+                    fill: false,
+                    tension: 0.3,
+                    pointRadius: 4,
+                },
+                {
+                    label: normalizationRanges.stepsCount.label,
+                    data: stepsData.data.map(d => d.normalized),
+                    raw_data: stepsData.data.map(d => d.raw),
+                    unit: normalizationRanges.stepsCount.unit,
+                    borderColor: chartColors.mid_blue,
+                    backgroundColor: chartColors.mid_blue + '22',
+                    fill: false,
+                    tension: 0.3,
+                    pointRadius: 4,
+                }
+            ];
+            
+            const ctx = chartEl.getContext('2d');
+            combinedHealthMetricsChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartLabels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: { 
+                        legend: { position: 'top' },
+                        tooltip: {
+                            // Custom tooltip to show original (raw) values
+                            callbacks: {
+                                label: function(context) {
+                                    const rawValue = context.dataset.raw_data[context.dataIndex];
+                                    const unit = context.dataset.unit;
+                                    const label = context.dataset.label;
+                                    
+                                    if (rawValue === null) return `${label}: N/A`;
+                                    
+                                    let formattedValue;
+                                    if (unit === 'steps') {
+                                        formattedValue = rawValue.toLocaleString();
+                                    } else if (unit === 'hrs') {
+                                        formattedValue = rawValue.toFixed(1);
+                                    } else {
+                                        formattedValue = rawValue.toFixed(0);
+                                    }
+
+                                    return `${label}: ${formattedValue} ${unit}`;
+                                },
+                                title: function(context) {
+                                    return context[0].label;
+                                },
+                                footer: function(context) {
+                                    const normalizedValue = context[0].parsed.y;
+                                    if (normalizedValue !== null) {
+                                        return `(Normalized: ${normalizedValue.toFixed(0)})`;
+                                    }
+                                    return '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { 
+                            min: 0,
+                            max: 100,
+                            title: { display: true, text: 'Normalized Trend (0 - 100)' },
+                            ticks: {
+                                // Show key points of the 0-100 scale
+                                callback: function(value) {
+                                    if (value % 25 === 0) return value;
+                                    return null;
+                                }
+                            }
+                        }, 
+                        x: { grid: { display: false } } 
+                    }
+                }
+            });
+        }
+        
+        /**
+         * Uses html2canvas to capture the entire dashboard content and trigger a download.
+         */
+        window.saveDashboardAsImage = async () => {
+            const dashboardElement = document.getElementById('dashboardPage');
+            const saveButton = document.getElementById('saveDashboardBtn');
+
+            if (!dashboardElement) return;
+
+            // Temporarily disable the save button and show loading state
+            saveButton.disabled = true;
+            const originalText = saveButton.innerHTML;
+            saveButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Capturing...';
+
+            try {
+                // Use html2canvas to capture the content
+                const canvas = await html2canvas(dashboardElement, {
+                    scale: 2, // Use a higher scale for better resolution
+                    logging: false,
+                    useCORS: true,
+                    // Use the background color of the body to prevent transparency issues
+                    backgroundColor: getComputedStyle(document.body).backgroundColor || '#f9fafb' 
+                });
+
+                // Convert canvas to a data URL (PNG format)
+                const imageURI = canvas.toDataURL('image/png');
+
+                // Create a temporary link element for download
+                const a = document.createElement('a');
+                const dateStr = new Date().toISOString().slice(0, 10);
+                a.href = imageURI;
+                a.download = `Wellness_Dashboard_${dateStr}.png`;
+                
+                // Append to body, trigger click, and remove
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+            } catch (error) {
+                console.error("Error capturing dashboard image:", error);
+                // Use a custom message since alert() is restricted
+                alert("Failed to save dashboard image. Please check the console for errors."); 
+            } finally {
+                // Restore the button state
+                saveButton.disabled = false;
+                saveButton.innerHTML = originalText;
+            }
+        };
+
+
+        // --- Initialisation ---
+
+        window.switchMealType = (mealType) => {
+            activeMealType = mealType;
+            updateNutritionUI();
+        }
+        
+        window.handleManualInput = (event) => {
+            event.preventDefault();
+            const form = event.target;
+            const mealType = document.getElementById('mealTypeSelectorInput').value;
+            const name = form.foodName.value.trim();
+            const cal = form.calories.value;
+
+            if (name && cal) {
+                saveNutritionEntry(mealType, name, cal);
+                form.reset(); 
+            }
+        }
+
+        window.onload = function() {
+            loadStateFromLocalStorage();
+            // Start on the tracker page and update its UI
+            showPage('tracker'); 
+            updateUIFromState();
+        };
+        
+    </script>
+</body>
+</html>
